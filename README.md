@@ -1,91 +1,153 @@
 # IT Support System
 
-A console application for IT support requests with three roles: User, Admin and Moderator. Users describe a problem, an Admin prices it, and the User accepts the quote. An AI model can suggest the service category.
+A console application for an IT support company with three roles: **User**, **Admin**, and **Moderator**.
+Users submit requests, Admins price them, Users accept quotes and leave feedback, and Moderators manage Admins and view AI analytics.
 
-Built with C# on .NET 10. Data is stored in JSON files.
+Built with C# on .NET 10, Entity Framework Core, and SQL Server.
+The AI layer supports Google Gemini and OpenAI-compatible local servers (for example Ollama).
 
 ## Features
 
-- **Users:** create an account, submit a request (with optional AI category suggestion), view requests, accept a price.
-- **Admins:** apply for a role (approved by a Moderator), view pending requests, set a price and notes.
-- **Moderators:** hire or remove admins, review admin applications, see all admins, configure AI providers and models.
-- **Email notifications** via Gmail SMTP for new requests, applications, quotes and approvals.
-- **Languages:** Georgian and English, chosen at startup.
-- **AI suggestion** through Google Gemini or a local OpenAI-compatible server (for example Ollama). Local models keep data on your machine.
+### Users
+- Create an account and log in.
+- Submit an IT support request; AI can suggest the service category and ask follow-up questions.
+- View their own requests and statuses.
+- Accept a priced quote.
+- Rate the service (1–5) and leave a comment.
+
+### Admins
+- Apply to become an Admin through an AI-assisted interview, reviewed by a Moderator.
+- View pending requests.
+- Price a request and add technician notes.
+- Use **Smart Briefing**: AI ranks pending requests by urgency, explains why, and suggests prices.
+
+### Moderators
+- Hire or remove Admins.
+- Review Admin applications (rejected applications are kept for statistics).
+- List all Admins.
+- Configure AI providers and models (Gemini or local/OpenAI-compatible).
+- Run **AI Report**: AI produces a markdown report from raw JSON data, including:
+  - Admin login counts, accepted revenue, 40% admin benefit and 60% moderator share.
+  - User login counts and total paid.
+  - Total revenue, accepted/pending requests, and rejected admin applications.
+  - Average rating and feedback summary.
+
+### Other
+- Passwords are hashed with **BCrypt**.
+- Successful logins are counted per user and admin.
+- Email notifications through Gmail SMTP (new requests, applications, quotes, approvals).
+- Georgian and English interface.
+- AI features use the active provider and model; data sent to the AI excludes passwords and emails.
 
 ## Requirements
 
 - .NET 10 SDK
-- Optional: a Google Gemini API key, or a local server such as Ollama
-- Optional: a Gmail account with an app password, for email
+- SQL Server (local or Docker) with a database, e.g. `MyAspApp1`
+- Optional: Google Gemini API key or a local OpenAI-compatible server such as Ollama
+- Optional: Gmail account with an app password for email
 
 ## Setup
 
 1. Clone the repository and open `Project_IT_STEP.sln` in Rider or Visual Studio.
-2. Build and run the project.
-3. The program creates a `Data/` folder inside `bin/Debug/net10.0/` on first run.
+2. Configure the database connection string in `Data/DataContext.cs` (`OnConfiguring`):
 
-### Email (optional)
+   ```csharp
+   optionsBuilder.UseSqlServer(
+       @"Server=localhost,1433;Database=MyAspApp1;User Id=sa;Password=YOUR_PASSWORD;Encrypt=True;TrustServerCertificate=True;");
+   ```
 
-Create `Data/emailsettings.json` in `bin/Debug/net10.0/Data/`:
+3. Apply the migrations (from the project folder):
 
-```json
-{
-  "Host": "smtp.gmail.com",
-  "Port": 587,
-  "SenderEmail": "your.address@gmail.com",
-  "AppPassword": "your-16-character-app-password"
-}
-```
+   ```bash
+   dotnet ef database update
+   ```
 
-Without this file the program still runs, but emails will not be sent.
+   In Rider/Visual Studio Package Manager Console you can also run:
 
-### Moderator account
+   ```
+   update-database
+   ```
 
-The first Moderator is created by hand. Add `Data/moderators.json`:
+4. Create `bin/Debug/net10.0/Data/emailsettings.json` **after the first build**. The file must exist or the
+   application throws while creating services on startup. If you do not want emails, use empty values:
 
-```json
-[
-  {
-    "Id": 1,
-    "Name": "Main",
-    "LastName": "Moderator",
-    "Email": "mod@it.com",
-    "PasswordHash": "ED7CE2543FEEEE8020F50A7F3415D1C4880C4BE39CE0774D59C7DA160607EB99"
-  }
-]
-```
+   ```json
+   {
+     "Host": "smtp.gmail.com",
+     "Port": 587,
+     "SenderEmail": "your.address@gmail.com",
+     "AppPassword": "your-16-character-app-password"
+   }
+   ```
 
-This account logs in with `mod@it.com` and password `Mod12345`.
+5. Insert the first Moderator manually. Run this against your application database:
 
-### AI (optional)
+   ```sql
+   USE MyAspApp1;
 
-In the Moderator menu, open **AI Configuration** to add a provider:
-- **Gemini:** type `1`, URL `https://generativelanguage.googleapis.com`, and your API key.
-- **Local server:** type `2`, URL such as `http://localhost:11434`, and answer `y` to "local".
+   INSERT INTO dbo.People (Name, LastName, Email, PasswordHash, LoginCount, Discriminator)
+   VALUES (N'Main', N'Moderator', N'mod@it.com',
+           N'$2b$12$DpGJG0PcZws/Ao0zY82Iqua5Qgij38iAjmWBTD8LRkdvIz9dQHUkS',
+           0, N'Moderator');
+   ```
 
-Then choose a model and make the provider active. Users can then get a category suggestion when submitting a request.
+   This account logs in as `mod@it.com` with password `Mod12345`.
+   The hash is BCrypt and the discriminator must be exactly `Moderator`.
+
+6. Run the project and choose the language at startup.
+
+## Database
+
+Main tables created by the migrations:
+
+| Table | Purpose |
+|---|---|
+| `People` | Users, Admins, Moderators (TPH, separated by `Discriminator`) |
+| `UserRequests` | Problem, category, status, price, admin who priced it, creation date |
+| `AdminApplications` | Applications to become an Admin; rejected rows are retained |
+| `AiProviders` | AI provider settings: type, URL, API key, model, active flag |
+| `Feedbacks` | Rating and comment left by a user after accepting a quote |
+
+## AI configuration
+
+In the Moderator menu, open **AI Configuration**:
+
+- **Gemini:** choose type `1`, URL `https://generativelanguage.googleapis.com`, and enter your API key.
+- **Local / OpenAI-compatible:** choose type `2`, URL e.g. `http://localhost:11434`, answer `y` to local.
+- Then choose a model and make the provider active.
+
+The AI Report reads its instructions from `Skills/Summarize_Skill.md` and receives raw JSON data.
+The report includes the 40% admin / 60% moderator revenue split.
+For local models, prefer a fast text model (e.g. `gemma2-2b-local:latest`); slow thinking models may exceed the HTTP timeout.
 
 ## Project structure
 
 ```
-ENUM/          Enums (roles, statuses, service categories)
-Models/        Data classes (Person, User, Admin, Moderator, requests)
-Interfaces/    Service interfaces
-Services/      Business logic, storage, email, AI
-Menu/          Console menus for each role
-UI.cs          Console helpers and colors
-Program.cs     Entry point and main menu
+Data/            DataContext and EF configuration
+ENUM/            Enums (roles, statuses, categories, provider types)
+Migrations/      EF Core migrations
+Models/          Entity classes (Person, User, Admin, Moderator, UserRequest, Feedback, ...)
+Interfaces/      Service interfaces
+Services/        Business logic, storage, email, AI, reports
+Menu/            Console menus for each role
+Skills/          AI skill prompts (Summarize_Skill.md)
+UI.cs            Console helpers and colors
+Program.cs       Entry point and main menu
 ```
 
 ## Security notes
 
-- Passwords are hashed with SHA-256 (unsalted). Suitable for a course project, not for production.
-- API keys and the email app password are stored in plain text in `Data/`. Keep the `Data/` folder out of version control.
-- Keep `bin/`, `obj/`, `.idea/` and `Data/` in `.gitignore`.
+- Passwords are hashed with BCrypt (`BCrypt.Net-Next`), not stored in plain text.
+- Do not commit real database passwords, SMTP app passwords, or AI API keys.
+- Use `.gitignore` for `bin/`, `obj/`, `.idea/`, and local settings files.
+- Email settings are loaded from `Data/emailsettings.json`; keep that file out of version control.
+- AI analytics sends names, requests, prices, feedback, and application data to the configured provider.
+  It does not send password hashes or emails. Use a local model if data should stay on the machine.
 
 ## Limitations
 
-- JSON files are not safe for many simultaneous users. A database would replace `JsonStorage<T>`.
-- Gemini and local model lists include models that cannot answer text prompts.
-- Language is set per run and not saved.
+- Console application; single-user interaction per run.
+- The connection string is configured in `Data/DataContext.cs`; moving it to environment variables/user secrets is recommended.
+- `emailsettings.json` must exist at startup even when email is not used.
+- AI analytics calculates numbers with an LLM from raw JSON. Keep datasets small; for large data use SQL aggregation.
+- Language is selected per run and not saved.
