@@ -1,6 +1,6 @@
 namespace Project_IT_STEP.ENUM;
 
-internal enum RoleSystem
+public enum RoleSystem
 {
     User,
     Admin,

@@ -2,7 +2,7 @@ using Project_IT_STEP.ENUM;
 
 namespace Project_IT_STEP.Models;
 
-internal class AdminApplication
+public class AdminApplication
 {
     public int Id { get; set; }
     public string Name { get; set; } = "";

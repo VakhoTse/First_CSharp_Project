@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore;
+using Project_IT_STEP.Data;
 using Project_IT_STEP.ENUM;
 using Project_IT_STEP.Interfaces;
 using Project_IT_STEP.Models;
@@ -6,8 +8,6 @@ namespace Project_IT_STEP.Services;
 
 internal class ModeratorService : IModeratorService
 {
-    private readonly JsonStorage<Admin> Admins = new("admins.json");
-    private readonly JsonStorage<AdminApplication> Applications = new("applications.json");
     private readonly EmailRegistry Emails = new();
     private readonly IEmailService Email = new EmailService();
 
@@ -16,20 +16,35 @@ internal class ModeratorService : IModeratorService
         if (!request.IsValid() || Emails.Exists(request.Email))
             return false;
 
-        AddAdmin(request.Name, request.LastName, request.Email,
-            PasswordHasher.Hash(request.Password), "", "", "");
+        using var db = new DataContext();
+        db.People.Add(new Admin
+        {
+            Name = request.Name,
+            LastName = request.LastName,
+            Email = request.Email,
+            PasswordHash = PasswordHasher.Hash(request.Password),
+            WorksAt = "",
+            Certificate = "",
+            Experience = ""
+        });
+        db.SaveChanges();
         return true;
     }
 
-    public List<Admin> GetAdmins() => Admins.Load();
+    public List<Admin> GetAdmins()
+    {
+        using var db = new DataContext();
+        return db.Admins.AsNoTracking().ToList();
+    }
 
     public bool RemoveAdmin(int adminId)
     {
-        var admins = Admins.Load();
-        if (admins.RemoveAll(a => a.Id == adminId) == 0)
-            return false;
+        using var db = new DataContext();
+        var admin = db.Admins.Find(adminId);
+        if (admin is null) return false;
 
-        Admins.Save(admins);
+        db.Admins.Remove(admin);
+        db.SaveChanges();
         return true;
     }
 
@@ -38,23 +53,24 @@ internal class ModeratorService : IModeratorService
         if (!request.IsValid() || Emails.Exists(request.Email))
             return false;
 
-        var applications = Applications.Load();
-        if (applications.Any(a => a.Status == ApplicationStatus.Pending
-                                  && string.Equals(a.Email, request.Email, StringComparison.OrdinalIgnoreCase)))
-            return false;
-
-        applications.Add(new AdminApplication
+        using (var db = new DataContext())
         {
-            Id = applications.Count == 0 ? 1 : applications.Max(a => a.Id) + 1,
-            Name = request.Name,
-            LastName = request.LastName,
-            Email = request.Email,
-            PasswordHash = PasswordHasher.Hash(request.Password),
-            WorksAt = worksAt,
-            Certificate = certificate,
-            Experience = experience
-        });
-        Applications.Save(applications);
+            if (db.AdminApplications.Any(a => a.Status == ApplicationStatus.Pending
+                                              && a.Email.ToLower() == request.Email.ToLower()))
+                return false;
+
+            db.AdminApplications.Add(new AdminApplication
+            {
+                Name = request.Name,
+                LastName = request.LastName,
+                Email = request.Email,
+                PasswordHash = PasswordHasher.Hash(request.Password),
+                WorksAt = worksAt,
+                Certificate = certificate,
+                Experience = experience
+            });
+            db.SaveChanges();
+        }
 
         Email.SendToModerators(EmailTemplates.ApplicationSubject,
             EmailTemplates.ApplicationReceived(request.Name, request.LastName, request.Email,
@@ -62,29 +78,45 @@ internal class ModeratorService : IModeratorService
         return true;
     }
 
-    public List<AdminApplication> GetPendingApplications() =>
-        Applications.Load().Where(a => a.Status == ApplicationStatus.Pending).ToList();
+    public List<AdminApplication> GetPendingApplications()
+    {
+        using var db = new DataContext();
+        return db.AdminApplications.AsNoTracking()
+            .Where(a => a.Status == ApplicationStatus.Pending)
+            .ToList();
+    }
 
     public bool ReviewApplication(int applicationId, bool approve)
     {
-        var applications = Applications.Load();
-        var application = applications.FirstOrDefault(a =>
-            a.Id == applicationId && a.Status == ApplicationStatus.Pending);
+        AdminApplication? application;
 
-        if (application is null)
-            return false;
-
-        if (approve)
+        using (var db = new DataContext())
         {
-            if (Emails.Exists(application.Email))
+            application = db.AdminApplications.FirstOrDefault(a =>
+                a.Id == applicationId && a.Status == ApplicationStatus.Pending);
+            if (application is null)
                 return false;
 
-            AddAdmin(application.Name, application.LastName, application.Email, application.PasswordHash,
-                application.WorksAt, application.Certificate, application.Experience);
-        }
+            if (approve)
+            {
+                if (Emails.Exists(application.Email))
+                    return false;
 
-        applications.Remove(application);
-        Applications.Save(applications);
+                db.People.Add(new Admin
+                {
+                    Name = application.Name,
+                    LastName = application.LastName,
+                    Email = application.Email,
+                    PasswordHash = application.PasswordHash,
+                    WorksAt = application.WorksAt,
+                    Certificate = application.Certificate,
+                    Experience = application.Experience
+                });
+            }
+
+            db.AdminApplications.Remove(application);
+            db.SaveChanges();
+        }
 
         if (approve)
             Email.Send(application.Email, EmailTemplates.AdminApprovedSubject,
@@ -95,10 +127,9 @@ internal class ModeratorService : IModeratorService
     private void AddAdmin(string name, string lastName, string email, string passwordHash,
         string worksAt, string certificate, string experience)
     {
-        var admins = Admins.Load();
-        admins.Add(new Admin
+        using var db = new DataContext();
+        db.Admins.Add(new Admin
         {
-            Id = admins.Count == 0 ? 1 : admins.Max(a => a.Id) + 1,
             Name = name,
             LastName = lastName,
             Email = email,
@@ -107,6 +138,6 @@ internal class ModeratorService : IModeratorService
             Certificate = certificate,
             Experience = experience
         });
-        Admins.Save(admins);
+        db.SaveChanges();
     }
 }

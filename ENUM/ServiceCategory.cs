@@ -1,6 +1,6 @@
 namespace Project_IT_STEP.ENUM;
 
-internal enum ServiceCategory
+public enum ServiceCategory
 {
     EquipmentRepair = 1,
     WifiAndNetwork,

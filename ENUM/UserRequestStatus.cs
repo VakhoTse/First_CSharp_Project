@@ -1,6 +1,6 @@
 namespace Project_IT_STEP.ENUM;
 
-internal enum UserRequestStatus
+public enum UserRequestStatus
 {
     Pending,
     Priced,

@@ -2,7 +2,7 @@ using Project_IT_STEP.ENUM;
 
 namespace Project_IT_STEP.Models;
 
-internal class UserRequest
+public class UserRequest
 {
     public int Id { get; set; }
     public int UserId { get; set; }
