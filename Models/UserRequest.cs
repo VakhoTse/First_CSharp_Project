@@ -11,4 +11,6 @@ public class UserRequest
     public UserRequestStatus Status { get; set; } = UserRequestStatus.Pending;
     public decimal? Price { get; set; }
     public string? TechnicianNotes { get; set; }
+    public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public int? PricedByAdminId { get; set; }
 }

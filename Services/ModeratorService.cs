@@ -112,9 +112,13 @@ internal class ModeratorService : IModeratorService
                     Certificate = application.Certificate,
                     Experience = application.Experience
                 });
+                db.AdminApplications.Remove(application);
+            }
+            else
+            {
+                application.Status = ApplicationStatus.Rejected;
             }
 
-            db.AdminApplications.Remove(application);
             db.SaveChanges();
         }
 

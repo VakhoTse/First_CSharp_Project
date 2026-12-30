@@ -7,4 +7,5 @@ internal interface IAiService
     ServiceCategory? SuggestCategory(string problem);
     string? NextQuestion(List<string> answers);
     string? Summarize(List<string> answers);
+    string? Ask(string prompt);
 }

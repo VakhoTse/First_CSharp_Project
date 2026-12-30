@@ -166,5 +166,11 @@ internal static class Texts
     public static string WorksAtLabel => Pick("მუშაობს:", "Works at:");
     public static string CertificateLabel => Pick("სერტიფიკატი:", "Certificate:");
     public static string ExperienceLabel => Pick("გამოცდილება (AI შეჯამება):", "Experience (AI summary):");
-    
+    public static string Rate => Pick("შეაფასე 1-5: ", "Rate 1-5:");
+    public static string Comment => Pick("კომენტარი: ", "Comment: ");
+    public static string AiReport => Pick("AI ანგარიში", "AI report");
+    public static string SmartBriefing => Pick("ჭკვიანი ბრიფინგი", "Smart admin briefing");
+    public static string AiUnavailable => Pick(
+        "AI მიუწვდომელია. გააქტიურე პროვაიდერი და მიუთითე მოდელი.",
+        "AI is unavailable. Activate a provider and set its model.");
 }

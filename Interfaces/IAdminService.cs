@@ -6,4 +6,5 @@ internal interface IAdminService
 {
     List<UserRequest> GetPendingRequests();
     bool PriceRequest(int requestId, decimal price, string notes);
+    bool PriceRequest(int adminId, int requestId, decimal price, string notes);
 }

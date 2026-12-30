@@ -23,8 +23,18 @@ internal class UserMenu(IAuthService auth, IUserService users, IAiService ai)
             {
                 case "1": SubmitRequest(user); UI.Pause(); break;
                 case "2": UI.ShowRequests(users.GetMyRequests(user.Id)); UI.Pause(); break;
-                case "3": UI.Report(users.AcceptQuote(UI.AskNumber(Texts.RequestIdToAccept), user.Id),
-                    Texts.QuoteAccept, Texts.NoPricedRequestWithThatId); break;
+                case "3":
+                    var requestId = UI.AskNumber(Texts.RequestIdToAccept);
+                    if (!users.AcceptQuote(requestId, user.Id))
+                    {
+                        UI.Error(Texts.NoPricedRequestWithThatId);
+                        break;
+                    }
+                    UI.Success(Texts.QuoteAccept);
+                    var rating = UI.AskNumber(Texts.Rate);
+                    var comment = UI.Ask(Texts.Comment);
+                    users.AddFeedback(requestId, user.Id, rating, comment);
+                    break;
                 case "4": return;
                 default: UI.Error(Texts.InvalidChoice); break;
             }

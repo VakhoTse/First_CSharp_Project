@@ -7,4 +7,5 @@ internal interface IUserService
     UserRequest SubmitRequest(int userId, UserRequest request);
     List<UserRequest> GetMyRequests(int userId);
     bool AcceptQuote(int requestId, int userId);
+    bool AddFeedback(int requestId, int userId, int rating, string comment);
 }

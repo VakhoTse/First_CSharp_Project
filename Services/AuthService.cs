@@ -14,7 +14,11 @@ internal class AuthService : IAuthService
         using var db = new DataContext();
         var person = db.People.FirstOrDefault(p => p.Email.ToLower() == email.ToLower());
         if (person is null || person.Role != role) return null;
-        return PasswordHasher.Verify(password, person.PasswordHash) ? person : null;
+        if (!PasswordHasher.Verify(password, person.PasswordHash)) return null;
+
+        person.LoginCount++;
+        db.SaveChanges();
+        return person;
     }
 
     public bool CreateAccount(CreatingAccountRequest request)

@@ -9,8 +9,25 @@ namespace Project_IT_STEP.Services;
 
 internal class AiService(IProviderService providers) : IAiService
 {
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(15) };
+    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(180) };
 
+    public string? Ask(string prompt)
+    {
+        var provider = providers.GetActive();
+        if (provider is null || string.IsNullOrWhiteSpace(provider.Model))
+            return null;
+
+        try
+        {
+            var reply = Send(provider, prompt).Trim();
+            return reply.Length > 0 ? reply : null;
+        }
+        catch (Exception)
+        {
+            return null;
+        }
+    }
+    
     public ServiceCategory? SuggestCategory(string problem)
     {
         var provider = providers.GetActive();

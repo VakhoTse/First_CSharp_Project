@@ -42,4 +42,27 @@ internal class AdminService : IAdminService
             EmailTemplates.QuotePriced(request.Id, price, notes));
         return true;
     }
+    public bool PriceRequest(int adminId, int requestId, decimal price, string notes)
+    {
+        if (price <= 0) return false;
+
+        UserRequest? request;
+        using (var db = new DataContext())
+        {
+            request = db.UserRequests.FirstOrDefault(r =>
+                r.Id == requestId && r.Status == UserRequestStatus.Pending);
+            if (request is null) return false;
+
+            request.Price = price;
+            request.TechnicianNotes = notes;
+            request.Status = UserRequestStatus.Priced;
+            request.PricedByAdminId = adminId;
+            db.SaveChanges();
+        }
+
+        Email.SendToUser(request.UserId,
+            EmailTemplates.QuoteSubject(request.Id),
+            EmailTemplates.QuotePriced(request.Id, price, notes));
+        return true;
+    }
 }

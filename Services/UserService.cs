@@ -49,4 +49,24 @@ internal class UserService : IUserService
         db.SaveChanges();
         return true;
     }
+    
+    public bool AddFeedback(int requestId, int userId, int rating, string comment)
+    {
+        if (rating is < 1 or > 5) return false;
+
+        using var db = new DataContext();
+        var request = db.UserRequests.FirstOrDefault(r =>
+            r.Id == requestId && r.UserId == userId && r.Status == UserRequestStatus.Accepted);
+        if (request is null) return false;
+
+        db.Feedbacks.Add(new FeedBack
+        {
+            UserRequestId = requestId,
+            UserId = userId,
+            Rating = rating,
+            Comment = comment.Trim()
+        });
+        db.SaveChanges();
+        return true;
+    }
 }

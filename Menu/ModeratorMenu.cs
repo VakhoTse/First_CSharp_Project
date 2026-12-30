@@ -5,7 +5,8 @@ using Project_IT_STEP.Services;
 
 namespace Project_IT_STEP.Menu;
 
-internal class ModeratorMenu(IAuthService auth, IModeratorService moderators, IProviderService providers)
+internal class ModeratorMenu(IAuthService auth, IModeratorService moderators,
+    IProviderService providers, ReportService reports)
     : RoleMenu<Moderator>(auth, RoleSystem.Moderator, Texts.Moderator)
 {
     protected override bool CanSignUp => false;
@@ -17,7 +18,7 @@ internal class ModeratorMenu(IAuthService auth, IModeratorService moderators, IP
             UI.ShowMenu([Texts.AppName, Texts.Moderator, moderator.Name],
                 Texts.HireAdmin, Texts.ListAdmin, Texts.RemoveAdmin,
                 Texts.PendingApplication, Texts.ReviewApplication,
-                Texts.AiConfig, Texts.LogOut);
+                Texts.AiConfig, Texts.AiReport, Texts.LogOut);
 
             switch (UI.Ask(Texts.Choose))
             {
@@ -34,7 +35,12 @@ internal class ModeratorMenu(IAuthService auth, IModeratorService moderators, IP
                          $"    {Texts.ExperienceLabel} {a.Experience}"); UI.Pause(); break;
                 case "5": ReviewApplication(); UI.Pause(); break;
                 case "6": new AiConfigMenu(providers).Run(); break;
-                case "7": return;
+                case "7":
+                    var report = reports.UserReport();
+                    if (report is null) UI.Error(Texts.AiUnavailable);
+                    else { UI.Info(report); UI.Pause(); }
+                    break;
+                case "8": return;
                 default: UI.Error(Texts.InvalidChoice); break;
             }
         }

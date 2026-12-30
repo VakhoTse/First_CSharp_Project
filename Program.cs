@@ -21,9 +21,10 @@ var moderators = new ModeratorService();
 var providers = new ProviderService();
 var ai = new AiService(providers);
 
+var reports = new ReportService(ai);
 var userMenu = new UserMenu(auth, new UserService(), ai);
-var adminMenu = new AdminMenu(auth, new AdminService(), moderators, ai);
-var moderatorMenu = new ModeratorMenu(auth, moderators, providers);;
+var adminMenu = new AdminMenu(auth, new AdminService(), moderators, ai, reports);
+var moderatorMenu = new ModeratorMenu(auth, moderators, providers, reports);
 while (true)
 {
     UI.ShowMenu([Texts.AppName],

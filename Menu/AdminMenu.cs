@@ -5,7 +5,8 @@ using Project_IT_STEP.Services;
 
 namespace Project_IT_STEP.Menu;
 
-internal class AdminMenu(IAuthService auth, IAdminService admins, IModeratorService moderators, IAiService ai)
+internal class AdminMenu(IAuthService auth, IAdminService admins, IModeratorService moderators,
+    IAiService ai, ReportService reports)
     : RoleMenu<Admin>(auth, RoleSystem.Admin, Texts.AdminMenu)
 {
     protected override void SignUp()
@@ -30,6 +31,7 @@ internal class AdminMenu(IAuthService auth, IAdminService admins, IModeratorServ
             UI.ShowMenu([Texts.AppName, Texts.Admin, admin.Name],
                 Texts.PendingRequests,
                 Texts.PriceARequest,
+                Texts.SmartBriefing,
                 Texts.LogOut);
 
             switch (UI.Ask(Texts.Choose))
@@ -39,10 +41,15 @@ internal class AdminMenu(IAuthService auth, IAdminService admins, IModeratorServ
                     UI.Pause();
                     break;
                 case "2":
-                    PriceRequest();
+                    PriceRequest(admin.Id);
                     UI.Pause();
                     break;
-                case "3": return;
+                case "3":
+                    var briefing = reports.AdminBriefing();
+                    if (briefing is null) UI.Error(Texts.AiUnavailable);
+                    else { UI.Info(briefing); UI.Pause(); }
+                    break;
+                case "4": return;
                 default: UI.Error(Texts.InvalidChoice); break;
             }
         }
@@ -70,12 +77,12 @@ internal class AdminMenu(IAuthService auth, IAdminService admins, IModeratorServ
         _ => Texts.ExperienceQuestion
     };
 
-    private void PriceRequest()
+    private void PriceRequest(int adminId)
     {
         var id = UI.AskNumber(Texts.RequestId);
         var price = decimal.TryParse(UI.Ask(Texts.EstimatedPrice), out var parsed) ? parsed : 0;
         var notes = UI.Ask(Texts.TechnicianNotes);
-        UI.Report(admins.PriceRequest(id, price, notes),
+        UI.Report(admins.PriceRequest(adminId, id, price, notes),
             Texts.RequestPriced, Texts.RequestNotFound);
     }
 }
